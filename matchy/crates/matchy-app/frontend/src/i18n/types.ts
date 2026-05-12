@@ -374,6 +374,7 @@ export interface Translations {
   // Pedigree Builder (select mode / batch actions)
   ped_select_mode: string;
   ped_pan_mode: string;
+  ped_batch_include_selected: string;
   ped_batch_exclude_selected: string;
   ped_batch_remove_selected: string;
   ped_tip_select_mode: string;

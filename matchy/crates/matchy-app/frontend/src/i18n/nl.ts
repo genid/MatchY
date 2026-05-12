@@ -162,6 +162,7 @@ export const nl: Translations = {
   ped_tip_select_mode: "Selectiemodus: sleep om meerdere te selecteren",
   ped_select_mode: "Selecteren",
   ped_pan_mode: "Bewegen",
+  ped_batch_include_selected: "Geselecteerden insluiten",
   ped_batch_exclude_selected: "Geselecteerden uitsluiten",
   ped_batch_remove_selected: "Geselecteerden verwijderen",
   haplo_set_as_trace: "→ TRACE",

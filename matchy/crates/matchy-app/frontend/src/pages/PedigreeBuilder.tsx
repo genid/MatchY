@@ -529,11 +529,13 @@ export default function PedigreeBuilder() {
   const handleBatchExclude = useCallback(() => {
     const cur = pedRef.current;
     const names = selectedNodes.map((n) => cur.individuals.find((i) => i.id === n.id)?.name ?? n.id);
-    const anyIncluded = names.some((name) => !exclude.includes(name));
-    setExclude(anyIncluded
-      ? [...new Set([...exclude, ...names])]
-      : exclude.filter((e) => !names.includes(e))
-    );
+    setExclude([...new Set([...exclude, ...names])]);
+  }, [selectedNodes, exclude, setExclude]);
+
+  const handleBatchInclude = useCallback(() => {
+    const cur = pedRef.current;
+    const names = selectedNodes.map((n) => cur.individuals.find((i) => i.id === n.id)?.name ?? n.id);
+    setExclude(exclude.filter((e) => !names.includes(e)));
   }, [selectedNodes, exclude, setExclude]);
 
   const handleBatchRemove = useCallback(() => {
@@ -1023,7 +1025,7 @@ export default function PedigreeBuilder() {
       </div>
 
       {/* ── Canvas ── */}
-      <div className="flex-1 relative" ref={canvasRef}>
+      <div className={`flex-1 relative${selectMode ? " cursor-crosshair" : ""}`} ref={canvasRef}>
 
         {/* Canvas interaction mode toggle — overlaid on top-left of graph */}
         {individuals.length > 0 && (
@@ -1164,23 +1166,39 @@ export default function PedigreeBuilder() {
 
         {individuals.length > 0 ? (
           <>
-            {selectMode && selectedNodes.length > 0 && (
-              <div className="absolute top-3 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 bg-white border border-gray-200 rounded-lg shadow-lg px-3 py-1.5">
-                <span className="text-xs text-gray-500 mr-1">{selectedNodes.length} selected</span>
-                <button
-                  onClick={handleBatchExclude}
-                  className="text-xs bg-orange-50 border border-orange-200 text-orange-700 rounded px-2 py-0.5 hover:bg-orange-100"
-                >
-                  {t("ped_batch_exclude_selected")}
-                </button>
-                <button
-                  onClick={handleBatchRemove}
-                  className="text-xs bg-red-50 border border-red-200 text-red-600 rounded px-2 py-0.5 hover:bg-red-100"
-                >
-                  {t("ped_batch_remove_selected")}
-                </button>
-              </div>
-            )}
+            {selectMode && selectedNodes.length > 0 && (() => {
+              const cur = pedRef.current;
+              const selNames = selectedNodes.map((n) => cur.individuals.find((i) => i.id === n.id)?.name ?? n.id);
+              const anyIncluded = selNames.some((name) => !exclude.includes(name));
+              const anyExcluded = selNames.some((name) => exclude.includes(name));
+              return (
+                <div className="absolute top-3 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 bg-white border border-gray-200 rounded-lg shadow-lg px-3 py-1.5">
+                  <span className="text-xs text-gray-500 mr-1">{selectedNodes.length} selected</span>
+                  {anyExcluded && (
+                    <button
+                      onClick={handleBatchInclude}
+                      className="text-xs bg-green-50 border border-green-200 text-green-700 rounded px-2 py-0.5 hover:bg-green-100"
+                    >
+                      {t("ped_batch_include_selected")}
+                    </button>
+                  )}
+                  {anyIncluded && (
+                    <button
+                      onClick={handleBatchExclude}
+                      className="text-xs bg-orange-50 border border-orange-200 text-orange-700 rounded px-2 py-0.5 hover:bg-orange-100"
+                    >
+                      {t("ped_batch_exclude_selected")}
+                    </button>
+                  )}
+                  <button
+                    onClick={handleBatchRemove}
+                    className="text-xs bg-red-50 border border-red-200 text-red-600 rounded px-2 py-0.5 hover:bg-red-100"
+                  >
+                    {t("ped_batch_remove_selected")}
+                  </button>
+                </div>
+              );
+            })()}
           <ReactFlow
             nodes={nodes}
             edges={edges}

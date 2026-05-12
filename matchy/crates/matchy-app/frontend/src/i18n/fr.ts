@@ -162,6 +162,7 @@ export const fr: Translations = {
   ped_tip_select_mode: "Mode sélection : glisser pour sélectionner plusieurs",
   ped_select_mode: "Sélectionner",
   ped_pan_mode: "Déplacer",
+  ped_batch_include_selected: "Inclure la sélection",
   ped_batch_exclude_selected: "Exclure la sélection",
   ped_batch_remove_selected: "Supprimer la sélection",
   haplo_set_as_trace: "→ TRACE",

@@ -162,6 +162,7 @@ export const zh: Translations = {
   ped_tip_select_mode: "选择模式：拖动以多选",
   ped_select_mode: "选择",
   ped_pan_mode: "平移",
+  ped_batch_include_selected: "包含所选",
   ped_batch_exclude_selected: "排除所选",
   ped_batch_remove_selected: "删除所选",
   haplo_set_as_trace: "→ TRACE",
