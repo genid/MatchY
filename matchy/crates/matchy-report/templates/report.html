@@ -126,7 +126,7 @@
                 {% if inside_prob and inside_iters_per_model %}
                 <tr>
                     <td>{{ lang.report_inside_match_prob if lang else "Inside match probability" }}<sup>{{ fn2 }}</sup></td>
-                    <td><code>{{ inside_prob }}</code></td>
+                    <td><code>{{ inside_prob }}%</code></td>
                     <td>{% for n in inside_iters_per_model %}{{ n }}{% if not loop.last %},<br>{% endif %}{% endfor %}</td>
                     <td>{% for p in inside_model_probs %}<code>{{ p }}</code>{% if not loop.last %},<br>{% endif %}{% endfor %}</td>
                 </tr>
@@ -142,7 +142,7 @@
                 {% if outside_prob and outside_iters_per_model %}
                 <tr>
                     <td>{{ lang.report_outside_match_prob if lang else "Outside match probability" }}<sup>{{ fn4 }}</sup></td>
-                    <td><code>{{ outside_prob }}</code></td>
+                    <td><code>{{ outside_prob }}%</code></td>
                     <td>{% for n in outside_iters_per_model %}{{ n }}{% if not loop.last %},<br>{% endif %}{% endfor %}</td>
                     <td>{% for p in outside_model_probs %}<code>{{ p }}</code>{% if not loop.last %},<br>{% endif %}{% endfor %}</td>
                 </tr>
@@ -178,9 +178,9 @@
         <h3 style="margin-top: 16px; margin-bottom: 4px; font-size: 14px; color: #2c5aa0;">{{ lang.report_outside_header if lang else "Outside Pedigree Match" }}</h3>
         <p style="margin-top: 4px;">
             {% if lang %}
-            {{ (lang.report_outside_narrative | replace("{prob}", "<strong>" ~ outside_prob ~ "</strong>")) | safe }}
+            {{ (lang.report_outside_narrative | replace("{prob}", "<strong>" ~ outside_prob ~ "%</strong>")) | safe }}
             {% else %}
-            There is a <strong>{{ outside_prob }}</strong> probability that a random individual just outside this
+            There is a <strong>{{ outside_prob }}%</strong> probability that a random individual just outside this
             pedigree matches the person of interest (PoI) haplotype.
             {% endif %}
         </p>

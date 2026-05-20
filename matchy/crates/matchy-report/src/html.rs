@@ -366,7 +366,7 @@ pub fn render_report(
             if total > 0.0 {
                 let pct = fmt_3sig(total * 100.0);
                 let lr = if total > 0.0 { fmt_3sig((1.0 - total) / total) } else { "∞".to_string() };
-                (Some(fmt_decimal(total)), Some(pct), Some(lr))
+                (Some(fmt_pct(total)), Some(pct), Some(lr))
             } else {
                 (None, None, None)
             }
@@ -377,7 +377,7 @@ pub fn render_report(
     // --- Outside probability ---
     let outside_prob: Value = result
         .outside_match_probability
-        .map(|p| Value::String(fmt_decimal(p)))
+        .map(|p| Value::String(fmt_pct(p)))
         .unwrap_or(Value::Null);
 
     let outside_lr: Value = result
