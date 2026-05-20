@@ -1,3 +1,9 @@
+## macOS note
+
+The macOS DMG is not notarized, so Gatekeeper will block it on first launch. To open it anyway, follow Apple's instructions: [Open a Mac app from an unknown developer](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac)
+
+---
+
 ## What's new in v2.0
 
 v2.0 is a complete rewrite of MatchY in Rust, replacing the Python/Streamlit implementation (v1.0).
