@@ -4,17 +4,21 @@ The macOS DMG is not notarized, so Gatekeeper will block it on first launch. To 
 
 ---
 
-## What's new in v2.0
+## What's new in v2.0.2
 
-v2.0 is a complete rewrite of MatchY in Rust, replacing the Python/Streamlit implementation (v1.0).
+This release builds on v2.0.1 with new input options, clearer reporting, and substantial improvements to numerical robustness.
 
-**Key improvements:**
-- **Performance**: Significantly faster simulation engine with multi-threaded Monte Carlo sampling and importance weighting, reducing execution time by an order of magnitude on typical cases
-- **Robustness**: Greater numerical stability and reliability across edge cases; more rigorous convergence detection
-- **Graphical user interface**: New desktop application (Windows, Linux, macOS) built with Tauri — more intuitive and user-friendly than the previous browser-based Streamlit interface
-- **Multi-language support**: The GUI is available in English, Dutch, German, French, Spanish, Portuguese, and Chinese
-- **Cross-platform CLI**: A zero-dependency command-line binary for batch processing and scripted workflows
+**New features:**
+- **CSV upload for custom marker sets**: load your own marker panels directly from a CSV file
+- **Long-format Excel paste**: paste haplotype data in long format straight from Excel
+- **Match probabilities as percentages**: inside- and outside-pedigree match probabilities are now reported as percentages for easier interpretation
+- **Frozen report provenance**: simulation parameters and the app version are now recorded in generated reports so results stay reproducible
+- **Auto-bias tuning controls**: strength, minimum, and maximum auto-bias parameters are now exposed in the UI
 
-The underlying mathematical framework and algorithms are unchanged from v1.0: Monte Carlo simulation with importance sampling, the same mutation model (step changes with bias), and the same likelihood ratio framework for within- and outside-pedigree hypotheses.
+**Improvements & fixes:**
+- **Numerical stability**: reworked the probability pipeline (f64 throughout) to fix very small probabilities being displayed as zero, including in the convergence chart
+- **Importance sampling robustness**: fixed weight underflow on large pedigrees and added a degeneracy warning when sampling becomes unreliable
+- **Multi-copy marker bias**: corrected bias handling for multi-copy markers
+- **Pedigree editor UX**: improved the select tool (split exclude into two buttons, crosshair cursor), toolbar dismissal, haplotype TRACE/paste, and chart tooltips
 
-The Python/Streamlit implementation is preserved in `python/` for reference.
+The underlying mathematical framework and algorithms are unchanged: Monte Carlo simulation with importance sampling, the same mutation model (step changes with bias), and the same likelihood ratio framework for within- and outside-pedigree hypotheses.
