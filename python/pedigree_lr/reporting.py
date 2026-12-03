@@ -6,7 +6,9 @@ from tqdm import tqdm
 from datetime import datetime
 from pedigree_lr.models import SimulationResult
 from jinja2 import Environment, FileSystemLoader, select_autoescape
-from weasyprint import HTML
+from weasyprint import HTML, default_url_fetcher
+from urllib.parse import urlparse
+from urllib.request import url2pathname
 from pathlib import Path
 import logging
 
@@ -79,6 +81,29 @@ def setup_logger_streamlit(name=None, level=logging.INFO):
     return logger
 
 
+# The report templates @import their font from Google Fonts; no other remote host is needed.
+_ALLOWED_FONT_HOSTS = {"fonts.googleapis.com", "fonts.gstatic.com"}
+
+
+def _report_url_fetcher(allowed_files):
+    """Return a WeasyPrint url_fetcher that serves only the given local files and the report font.
+
+    WeasyPrint's default fetcher opens any URL (file:, http:, ...), so markup that slipped into a
+    report could read files on this machine or reach its network and embed the result in the PDF.
+    """
+    allowed = {Path(p).resolve() for p in allowed_files}
+
+    def fetcher(url, *args, **kwargs):
+        parsed = urlparse(url)
+        if parsed.scheme == "file" and Path(url2pathname(parsed.path)).resolve() in allowed:
+            return default_url_fetcher(url, *args, **kwargs)
+        if parsed.scheme == "https" and parsed.hostname in _ALLOWED_FONT_HOSTS:
+            return default_url_fetcher(url, *args, **kwargs)
+        raise ValueError(f"Blocked resource in report: {url}")
+
+    return fetcher
+
+
 def create_html_pdf_report(
         result: SimulationResult
 ) -> bytes:
@@ -89,6 +114,7 @@ def create_html_pdf_report(
     results_path = Path(result.simulation_parameters.results_path)
     images = list(results_path.glob("*.png"))
     images = [str(image) for image in images if image.suffix == ".png"]
+    logo_path = str(Path(__file__).resolve().parent.parent / "assets" / "logo.png")
 
     simulation_parameters = vars(result.simulation_parameters).copy()
     if simulation_parameters.get("bias") is None:
@@ -101,11 +127,11 @@ def create_html_pdf_report(
         simulation_parameters=simulation_parameters,
         result=result,
         images=images,
-        logo_path=str(Path(__file__).resolve().parent.parent / "assets" / "logo.png"),
+        logo_path=logo_path,
     )
 
     # Generate PDF
-    html = HTML(string=html_out, base_url=".")
+    html = HTML(string=html_out, base_url=".", url_fetcher=_report_url_fetcher(images + [logo_path]))
     pdf_bytes = html.write_pdf()
 
     return pdf_bytes
@@ -177,6 +203,7 @@ def create_trace_mode_report(
     results_path = Path(result.simulation_parameters.results_path)
     images = list(results_path.glob("*.png"))
     images = [str(image) for image in images if image.suffix == ".png"]
+    logo_path = str(Path(__file__).resolve().parent.parent / "assets" / "logo.png")
 
     # Scale probabilities relative to the most likely donor (highest = 100%)
     normalized_probs = normalize_probabilities(
@@ -198,11 +225,11 @@ def create_trace_mode_report(
         highest_probability=highest_probability,
         total_run_time=result.total_run_time,
         images=images,
-        logo_path=str(Path(__file__).resolve().parent.parent / "assets" / "logo.png"),
+        logo_path=logo_path,
     )
 
     # Generate PDF
-    html = HTML(string=html_out, base_url=".")
+    html = HTML(string=html_out, base_url=".", url_fetcher=_report_url_fetcher(images + [logo_path]))
     pdf_bytes = html.write_pdf()
 
     return pdf_bytes

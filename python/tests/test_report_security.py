@@ -68,6 +68,28 @@ def test_names_are_escaped_in_report_html():
         assert "&lt;img src=" in call["string"]
 
 
+def test_url_fetcher_serves_only_report_assets():
+    """Raw markup (as if escaping failed) must not make WeasyPrint read other files; report assets still load."""
+    fetched = []
+    real_fetch = reporting.default_url_fetcher
+
+    def recording_fetch(url, *args, **kwargs):
+        fetched.append(url)
+        return real_fetch(url, *args, **kwargs)
+
+    reporting.default_url_fetcher = recording_fetch
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            plot = Path(tmp) / "plot.png"
+            plot.write_bytes((Path(reporting.__file__).resolve().parent.parent / "assets" / "logo.png").read_bytes())
+            html = f'{EVIL}<img src="{plot}"><img src="http://127.0.0.1:9/x.png">'
+            reporting.HTML(string=html, base_url=".", url_fetcher=reporting._report_url_fetcher([str(plot)])).write_pdf()
+    finally:
+        reporting.default_url_fetcher = real_fetch
+    assert not any("hostname" in u or "127.0.0.1" in u for u in fetched), fetched
+    assert any(u.endswith("plot.png") for u in fetched), "allowed plot image was not loaded"
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
