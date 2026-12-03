@@ -187,7 +187,11 @@ def save_pedigree_to_png(pedigree: Pedigree,
     node_labels = {n: G.nodes[n]["label"] for n in G.nodes()}
 
     # Layout (spring layout is okay, but hierarchy needs workarounds)
-    pos = nx.nx_agraph.graphviz_layout(G, prog='dot')  # Needs pygraphviz installed
+    # Lay out a label-free copy: graphviz parses labels like "<...>" as HTML (which can reference files).
+    layout_graph = nx.DiGraph()
+    layout_graph.add_nodes_from(G.nodes())
+    layout_graph.add_edges_from(G.edges())
+    pos = nx.nx_agraph.graphviz_layout(layout_graph, prog='dot')  # Needs pygraphviz installed
     # pos = nx.spring_layout(G, seed=42)  # Use spring layout for better visualization
 
     # Draw the graph
