@@ -37,7 +37,7 @@ def _result(results_path: Path) -> SimulationResult:
         inside_needed_iterations=[0], outside_needed_iterations=[0],
         average_pedigree_model_pedigree_probabilities=[zero], extended_model_pedigree_probabilities=[zero],
         inside_model_probabilities=[zero], outside_model_probabilities=[zero],
-        per_individual_probabilities={"1": Decimal("0.9"), "2": Decimal("0.1")},
+        per_individual_probabilities={EVIL: Decimal("0.9"), "B": Decimal("0.1")},
         run_time_pedigree_probability=td, run_time_proposal_distribution=td,
         run_time_extended_average_pedigree_probability=td, run_time_outside_match_probability=td,
         total_run_time=td,

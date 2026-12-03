@@ -380,8 +380,8 @@
             {% set lr = 1.0 / prob_f if prob_f > 0 else none %}
             {% if lr is not none %}{% set ns.lr_sum = ns.lr_sum + lr %}{% set ns.lr_count = ns.lr_count + 1 %}{% endif %}
             <tr>
-                {% set ind = result.pedigree.individuals | selectattr('id', 'equalto', individual) | first %}
-                <td>{{ ind.name }}</td>
+                {# per_individual_probabilities is keyed by individual name #}
+                <td>{{ individual }}</td>
                 <td>{{ "%.3g"|format(prob_f * 100) }}%</td>
                 <td>{% if lr is not none %}{{ "%.3g"|format(lr) }}{% else %}∞{% endif %}</td>
             </tr>
