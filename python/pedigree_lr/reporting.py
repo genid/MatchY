@@ -5,7 +5,7 @@ from streamlit.delta_generator import DeltaGenerator
 from tqdm import tqdm
 from datetime import datetime
 from pedigree_lr.models import SimulationResult
-from jinja2 import Environment, FileSystemLoader
+from jinja2 import Environment, FileSystemLoader, select_autoescape
 from weasyprint import HTML
 from pathlib import Path
 import logging
@@ -83,7 +83,7 @@ def create_html_pdf_report(
         result: SimulationResult
 ) -> bytes:
     report_template_folder = Path(__file__).resolve().parent.parent / "data"
-    env = Environment(loader=FileSystemLoader(searchpath=report_template_folder))  # assumes template in cwd
+    env = Environment(loader=FileSystemLoader(searchpath=report_template_folder), autoescape=select_autoescape(["html"]))
     template = env.get_template("report_template.html")
 
     results_path = Path(result.simulation_parameters.results_path)
@@ -171,7 +171,7 @@ def create_trace_mode_report(
         PDF report as bytes
     """
     report_template_folder = Path(__file__).resolve().parent.parent / "data"
-    env = Environment(loader=FileSystemLoader(searchpath=report_template_folder))
+    env = Environment(loader=FileSystemLoader(searchpath=report_template_folder), autoescape=select_autoescape(["html"]))
     template = env.get_template("trace_report_template.html")
 
     results_path = Path(result.simulation_parameters.results_path)
