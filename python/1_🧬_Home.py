@@ -804,7 +804,7 @@ if __name__ == '__main__':
         st.divider()
 
         st.markdown("### 📥 Example Files")
-        with open(r"examples/example.tgf") as file:
+        with open(Path(__file__).resolve().parent / "data" / "example_pedigree.tgf") as file:
             st.download_button(
                 "Download example pedigree",
                 file,
