@@ -6,7 +6,8 @@ from tqdm import tqdm
 from datetime import datetime
 from pedigree_lr.models import SimulationResult
 from jinja2 import Environment, FileSystemLoader, select_autoescape
-from weasyprint import HTML, default_url_fetcher
+from weasyprint import HTML
+from weasyprint.urls import URLFetcher
 from urllib.parse import urlparse
 from urllib.request import url2pathname
 from pathlib import Path
@@ -85,23 +86,25 @@ def setup_logger_streamlit(name=None, level=logging.INFO):
 _ALLOWED_FONT_HOSTS = {"fonts.googleapis.com", "fonts.gstatic.com"}
 
 
-def _report_url_fetcher(allowed_files):
-    """Return a WeasyPrint url_fetcher that serves only the given local files and the report font.
+class ReportURLFetcher(URLFetcher):
+    """WeasyPrint URL fetcher that serves only the given local files and the report font.
 
     WeasyPrint's default fetcher opens any URL (file:, http:, ...), so markup that slipped into a
     report could read files on this machine or reach its network and embed the result in the PDF.
+    Redirects are off so an allowed host cannot forward the request elsewhere.
     """
-    allowed = {Path(p).resolve() for p in allowed_files}
 
-    def fetcher(url, *args, **kwargs):
+    def __init__(self, allowed_files):
+        super().__init__(allowed_protocols={"file", "https"}, allow_redirects=False)
+        self._allowed_files = {Path(p).resolve() for p in allowed_files}
+
+    def fetch(self, url, headers=None):
         parsed = urlparse(url)
-        if parsed.scheme == "file" and Path(url2pathname(parsed.path)).resolve() in allowed:
-            return default_url_fetcher(url, *args, **kwargs)
-        if parsed.scheme == "https" and parsed.hostname in _ALLOWED_FONT_HOSTS:
-            return default_url_fetcher(url, *args, **kwargs)
-        raise ValueError(f"Blocked resource in report: {url}")
-
-    return fetcher
+        allowed_file = parsed.scheme == "file" and Path(url2pathname(parsed.path)).resolve() in self._allowed_files
+        allowed_font = parsed.scheme == "https" and parsed.hostname in _ALLOWED_FONT_HOSTS
+        if not (allowed_file or allowed_font):
+            raise ValueError(f"Blocked resource in report: {url}")
+        return super().fetch(url, headers)
 
 
 def create_html_pdf_report(
@@ -131,7 +134,7 @@ def create_html_pdf_report(
     )
 
     # Generate PDF
-    html = HTML(string=html_out, base_url=".", url_fetcher=_report_url_fetcher(images + [logo_path]))
+    html = HTML(string=html_out, base_url=".", url_fetcher=ReportURLFetcher(images + [logo_path]))
     pdf_bytes = html.write_pdf()
 
     return pdf_bytes
@@ -229,7 +232,7 @@ def create_trace_mode_report(
     )
 
     # Generate PDF
-    html = HTML(string=html_out, base_url=".", url_fetcher=_report_url_fetcher(images + [logo_path]))
+    html = HTML(string=html_out, base_url=".", url_fetcher=ReportURLFetcher(images + [logo_path]))
     pdf_bytes = html.write_pdf()
 
     return pdf_bytes
