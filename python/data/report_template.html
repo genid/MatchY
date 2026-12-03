@@ -423,7 +423,7 @@
         <h2>Simulation metadata</h2>
         <p><strong>Date:</strong> {{ date }}</p>
         <ul>
-            {% for key, value in simulation_parameters.__dict__.items() %}
+            {% for key, value in simulation_parameters.items() %}
                 <li><strong>{{ key.replace('_', ' ').capitalize() }}:</strong> {{ value }}</li>
             {% endfor %}
         </ul>

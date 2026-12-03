@@ -43,7 +43,7 @@ def _result(results_path: Path) -> SimulationResult:
 
 
 def _render_all():
-    """Run the trace report builder and return the HTML strings handed to WeasyPrint."""
+    """Run both report builders and return the HTML strings handed to WeasyPrint."""
     captured = []
     real_html = reporting.HTML
 
@@ -55,8 +55,7 @@ def _render_all():
     try:
         with tempfile.TemporaryDirectory() as tmp:
             result = _result(Path(tmp))
-            # shortcut: the standard report (create_html_pdf_report) is not covered; it currently
-            # crashes on simulation_parameters.__dict__ for every input. Add it once that is fixed.
+            reporting.create_html_pdf_report(result)
             reporting.create_trace_mode_report(result)
     finally:
         reporting.HTML = real_html
