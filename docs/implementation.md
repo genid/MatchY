@@ -911,10 +911,12 @@ run_simulation command (async Tauri handler):
 
 ### 15.4 Report Command
 
-`save_and_open_report` sanitises the filename to `[a-zA-Z0-9_-]+`, writes to the OS temp directory, then opens with the platform's default browser:
+`save_and_open_report` sanitises the filename to `[a-zA-Z0-9_-]+`, adds a timestamp, and writes to the configured runs folder (the OS temp directory if none is set). It then tries to open the file with the platform's default browser:
 - Windows: `cmd /c start <path>`
 - macOS: `open <path>`
-- Linux: `xdg-open <path>`
+- Linux: `xdg-open`, then `gio open`, then `sensible-browser` (as a `file://` URL)
+
+Opening is best-effort: the command returns `{ path, opened, openError }`, and the Run page shows the saved path, with a warning when no browser could be opened.
 
 ### 15.5 Update Check Command
 

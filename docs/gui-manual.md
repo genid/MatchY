@@ -224,7 +224,7 @@ Click **Copy results** to copy all numbers to the clipboard.
 
 ### Generating a report
 
-Click **Generate Report** after a simulation completes. An interactive HTML report opens in your browser containing:
+Click **Generate Report** after a simulation completes. The report is saved as an HTML file in the auto-save runs folder (or the system temp folder if none is set) and opened in your browser. The Run page shows where the file was saved; if no browser could be opened, open that file manually. The report contains:
 - Match probability summary table
 - Narrative interpretation paragraphs
 - Convergence charts
@@ -233,7 +233,7 @@ Click **Generate Report** after a simulation completes. An interactive HTML repo
 - Pedigree diagrams
 - Known haplotype tables
 
-Click **⬇ Download PDF** in the report to save a PDF copy.
+Click **⬇ Download PDF** in the report to open your browser's print dialog, then choose **Save as PDF** as the destination.
 
 ### Auto-save
 
