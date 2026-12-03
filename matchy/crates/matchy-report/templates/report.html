@@ -5,7 +5,6 @@
     <script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8/hammer.min.js" integrity="sha384-Cs3dgUx6+jDxxuqHvVH8Onpyj2LF1gKZurLDlhqzuJmUqVYMJ0THTWpxK5Z086Zm" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.js" integrity="sha384-tgbB5AKnszdcfwcZtTfuhR3Ko1XZdlDfsLtkxiiAZiVkkXCkFmp+FQFh+V/UTo54" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js" integrity="sha384-zPzbVRXfR492Sd5D+HydTYCxxgHAfgVO8KERbLlpeH5unsmbAEXrscGUUqLZG9BM" crossorigin="anonymous"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" integrity="sha384-Yv5O+t3uE3hunW8uyrbpPW3iw6/5/Y7HitWJBLgqfMoA36NogMmy+8wWZMpn3HWc" crossorigin="anonymous"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
         * { box-sizing: border-box; }
@@ -28,7 +27,9 @@
             .report-wrapper { box-shadow: none; padding: 0; border-radius: 0; }
             .pdf-btn { display: none !important; }
             .no-print { display: none !important; }
+            * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
+        @page { size: A4; margin: 10mm; }
         h1 { font-size: 24px; font-weight: 700; color: #1a202c; margin: 0 0 5px 0; }
         h2 { font-size: 18px; font-weight: 600; margin: 0 0 8px 0; }
         h3 { font-size: 16px; font-weight: 600; margin: 20px 0 10px 0; color: #2d3748; }
@@ -434,6 +435,7 @@
 
             const wrapper = document.createElement('div');
             wrapper.style.marginBottom = '24px';
+            wrapper.style.breakInside = 'avoid';  // keep chart and its title on one printed page
             const titleEl = document.createElement('p');
             titleEl.className = 'plot-header';
             titleEl.textContent = LABELS[stage] || stage;
@@ -500,30 +502,14 @@
     {% endif %}
     <script>
     (function() {
-      var _reportName = "{{ simulation_name if simulation_name else 'MatchY_Report' }}";
+      var _reportName = {{ (simulation_name if simulation_name else 'MatchY_Report') | tojson }};
 
+      // Print to PDF via the browser. Browsers suggest the document title as the file name.
       window.downloadPdf = function() {
-        var btn = document.querySelector('.pdf-btn');
-        var origText = btn ? btn.textContent : '⬇ Download PDF';
-        if (btn) { btn.textContent = 'Generating…'; btn.disabled = true; }
-
-        var filename = (_reportName || 'MatchY_Report')
-          .replace(/[^\w\s\-]/g, '').trim().replace(/\s+/g, '_') + '.pdf';
-
-        window.scrollTo(0, 0);
-        var element = document.querySelector('.report-wrapper');
-        var opt = {
-          margin:      [10, 10, 10, 10],
-          filename:    filename,
-          image:       { type: 'jpeg', quality: 0.95 },
-          html2canvas: { scale: 2, useCORS: true, logging: false, windowDelay: 500, scrollY: -window.scrollY },
-          jsPDF:       { unit: 'mm', format: 'a4', orientation: 'portrait' },
-          pagebreak:   { mode: ['css', 'avoid-all'] }
-        };
-
-        html2pdf().set(opt).from(element).save()
-          .then(function()  { if (btn) { btn.textContent = origText; btn.disabled = false; } })
-          .catch(function() { if (btn) { btn.textContent = origText; btn.disabled = false; } });
+        var title = document.title;
+        document.title = (_reportName || 'MatchY_Report').replace(/[^\w\s\-]/g, '').trim().replace(/\s+/g, '_') || 'MatchY_Report';
+        window.print();
+        document.title = title;
       };
     })();
     </script>

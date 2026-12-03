@@ -39,6 +39,6 @@ itertools = "0.12"
 clap = { version = "4", features = ["derive"] }
 toml = "0.8"
 csv = "1"
-minijinja = { version = "2", features = ["loader"] }
+minijinja = { version = "2", features = ["loader", "json"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
