@@ -8,5 +8,8 @@ matplotlib
 WeasyPrint==70.0
 reportlab==4.4.0
 Jinja2==3.1.6
+# Build from source against the system graphviz: the binary wheel bundles its own
+# GLib/Pango, which clash with WeasyPrint's and crash PDF generation.
+--no-binary pygraphviz
 pygraphviz
 scipy
