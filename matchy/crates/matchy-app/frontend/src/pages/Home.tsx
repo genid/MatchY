@@ -58,6 +58,7 @@ export default function Home() {
   const [reportGenerating, setReportGenerating] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [autoSaveMsg, setAutoSaveMsg] = useState<string | null>(null);
+  const [reportInfo, setReportInfo] = useState<{ path: string; opened: boolean } | null>(null);
   const [copyMsg, setCopyMsg] = useState(false);
   const [sessionBusy, setSessionBusy] = useState(false);
 
@@ -198,6 +199,7 @@ const pedigreeChartRef = useRef<ConvergenceChartRef>(null);
   const handleGenerateReport = async () => {
     if (!simulation.result) return;
     setReportError(null);
+    setReportInfo(null);
     setReportGenerating(true);
     try {
       // Use parameters frozen at simulation time so that post-run UI changes cannot
@@ -300,10 +302,17 @@ const pedigreeChartRef = useRef<ConvergenceChartRef>(null);
         langJson: JSON.stringify(getTranslations(locale)),
       });
 
-      await invoke<string>("save_and_open_report", {
-        html,
-        simulationName: simulationName,
-      });
+      const saved = await invoke<{ path: string; opened: boolean; openError: string | null }>(
+        "save_and_open_report",
+        {
+          html,
+          simulationName: simulationName,
+          // Prefer the configured runs folder so the report lands somewhere
+          // durable rather than in a temp directory.
+          folder: savedSettings.runsFolder || null,
+        },
+      );
+      setReportInfo({ path: saved.path, opened: saved.opened });
 
       // Auto-save to runs folder if configured
       if (savedSettings.runsFolder) {
@@ -1061,6 +1070,17 @@ const pedigreeChartRef = useRef<ConvergenceChartRef>(null);
                 {copyMsg ? t("run_copied") : t("run_copy")}
               </button>
 
+              {reportInfo && (
+                <div className={`rounded px-3 py-2 text-xs border ${reportInfo.opened
+                  ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                  : "bg-amber-50 text-amber-900 border-amber-200"}`}>
+                  <div className="font-medium">{t("run_report_saved")}</div>
+                  <div className="font-mono break-all mt-0.5">{reportInfo.path}</div>
+                  {!reportInfo.opened && (
+                    <div className="mt-1">{t("run_report_open_failed")}</div>
+                  )}
+                </div>
+              )}
               {reportError && (
                 <div className="rounded bg-red-50 border border-red-200 p-2 text-xs text-red-700">
                   {reportError}

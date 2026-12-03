@@ -40,6 +40,8 @@ export interface Translations {
 
   // Home / Run
   run_section_identification: string;
+  run_report_saved: string;
+  run_report_open_failed: string;
   run_simulation_name: string;
   run_analyst_name: string;
   run_section_mode: string;

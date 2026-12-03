@@ -37,6 +37,8 @@ export const nl: Translations = {
   settings_local_storage_note: "Instellingen worden lokaal opgeslagen en blijven bewaard tussen sessies.",
 
   run_section_identification: "Projectgegevens",
+  run_report_saved: "Rapport opgeslagen in",
+  run_report_open_failed: "Er kon niet automatisch een browser worden geopend. Open het bestand hierboven handmatig.",
   run_simulation_name: "Simulatienaam",
   run_analyst_name: "Naam analist",
   run_section_mode: "Modus",

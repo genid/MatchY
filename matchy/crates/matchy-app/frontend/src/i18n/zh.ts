@@ -37,6 +37,8 @@ export const zh: Translations = {
   settings_local_storage_note: "设置存储在本地，跨会话保留。",
 
   run_section_identification: "标识信息",
+  run_report_saved: "报告已保存至",
+  run_report_open_failed: "无法自动打开浏览器，请手动打开上面的文件。",
   run_simulation_name: "模拟名称",
   run_analyst_name: "分析员姓名",
   run_section_mode: "模式",

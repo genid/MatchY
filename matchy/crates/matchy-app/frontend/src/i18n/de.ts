@@ -37,6 +37,8 @@ export const de: Translations = {
   settings_local_storage_note: "Einstellungen werden lokal gespeichert und bleiben zwischen Sitzungen erhalten.",
 
   run_section_identification: "Identifikation",
+  run_report_saved: "Bericht gespeichert unter",
+  run_report_open_failed: "Es konnte kein Browser automatisch geoeffnet werden. Oeffnen Sie die Datei oben manuell.",
   run_simulation_name: "Simulationsname",
   run_analyst_name: "Name des Analytikers",
   run_section_mode: "Modus",
