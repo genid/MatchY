@@ -2128,7 +2128,7 @@ dependencies = [
 
 [[package]]
 name = "matchy-app"
-version = "2.0.2"
+version = "2.0.3"
 dependencies = [
  "anyhow",
  "matchy-core",
@@ -2149,7 +2149,7 @@ dependencies = [
 
 [[package]]
 name = "matchy-cli"
-version = "2.0.2"
+version = "2.0.3"
 dependencies = [
  "anyhow",
  "clap",
@@ -2164,7 +2164,7 @@ dependencies = [
 
 [[package]]
 name = "matchy-core"
-version = "2.0.2"
+version = "2.0.3"
 dependencies = [
  "anyhow",
  "itertools",
@@ -2184,7 +2184,7 @@ dependencies = [
 
 [[package]]
 name = "matchy-io"
-version = "2.0.2"
+version = "2.0.3"
 dependencies = [
  "anyhow",
  "csv",
@@ -2199,7 +2199,7 @@ dependencies = [
 
 [[package]]
 name = "matchy-report"
-version = "2.0.2"
+version = "2.0.3"
 dependencies = [
  "anyhow",
  "matchy-core",
