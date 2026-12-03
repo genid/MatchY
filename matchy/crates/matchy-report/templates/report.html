@@ -396,19 +396,19 @@
     (function() {
         const _cd = {{ chart_data_json | safe }};
         if (!_cd || typeof Chart === 'undefined') return;
-        const STR_MODEL = '{{ lang.conv_model_prefix if lang else "Model" }}';
-        const STR_VARIANCE = '{{ lang.conv_variance_label if lang else "Inter-model variance:" }}';
-        const STR_CRITERION_LBL = '{{ lang.conv_criterion_label if lang else "criterion:" }}';
-        const STR_CONVERGED = '{{ lang.conv_converged if lang else "✓ converged" }}';
-        const STR_CURRENT_AVG = '{{ lang.conv_current_avg if lang else "Current avg" }}';
-        const STR_CRIT_LOWER = '{{ lang.conv_criterion_lower if lang else "-criterion" }}';
-        const STR_X_AXIS = '{{ lang.conv_batch if lang else "Number of iterations" }}';
-        const STR_Y_AXIS = '{{ lang.conv_mean_probability if lang else "Mean probability" }}';
+        const STR_MODEL = {{ (lang.conv_model_prefix if lang else "Model") | tojson }};
+        const STR_VARIANCE = {{ (lang.conv_variance_label if lang else "Inter-model variance:") | tojson }};
+        const STR_CRITERION_LBL = {{ (lang.conv_criterion_label if lang else "criterion:") | tojson }};
+        const STR_CONVERGED = {{ (lang.conv_converged if lang else "✓ converged") | tojson }};
+        const STR_CURRENT_AVG = {{ (lang.conv_current_avg if lang else "Current avg") | tojson }};
+        const STR_CRIT_LOWER = {{ (lang.conv_criterion_lower if lang else "-criterion") | tojson }};
+        const STR_X_AXIS = {{ (lang.conv_batch if lang else "Number of iterations") | tojson }};
+        const STR_Y_AXIS = {{ (lang.conv_mean_probability if lang else "Mean probability") | tojson }};
         const LABELS = {
-            pedigree_probability: '{{ lang.report_conv_pedigree_prob if lang else "Pedigree Probability Convergence" }}',
-            extended_pedigree_probability: '{{ lang.report_conv_extended_prob if lang else "Extended Pedigree Probability Convergence" }}',
-            inside_match_probability: '{{ lang.report_conv_inside_match if lang else "Inside Match Probability Convergence" }}',
-            outside_match_probability: '{{ lang.report_conv_outside_match if lang else "Outside Match Probability Convergence" }}',
+            pedigree_probability: {{ (lang.report_conv_pedigree_prob if lang else "Pedigree Probability Convergence") | tojson }},
+            extended_pedigree_probability: {{ (lang.report_conv_extended_prob if lang else "Extended Pedigree Probability Convergence") | tojson }},
+            inside_match_probability: {{ (lang.report_conv_inside_match if lang else "Inside Match Probability Convergence") | tojson }},
+            outside_match_probability: {{ (lang.report_conv_outside_match if lang else "Outside Match Probability Convergence") | tojson }},
         };
         const COLORS = ['#3b82f6', '#10b981', '#f59e0b'];
         const MODEL_NAMES = [STR_MODEL + ' 0', STR_MODEL + ' 1', STR_MODEL + ' 2'];

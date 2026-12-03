@@ -709,16 +709,14 @@ mod tests {
     use super::*;
     use matchy_core::{SimulationParameters, StageStats};
 
-    #[test]
-    fn trace_report_escapes_individual_name_in_interpretation() {
-        let evil = "<script>alert(1)</script>";
+    fn trace_result(names: [&str; 2]) -> SimulationResult {
         let stats = StageStats { iterations_per_model: vec![], model_probabilities: vec![], runtime_secs: 0.0 };
-        let result = SimulationResult {
+        SimulationResult {
             app_version: String::new(),
             parameters: SimulationParameters::default(),
             inside_match_probabilities: None,
             outside_match_probability: None,
-            per_individual_probabilities: Some(HashMap::from([(evil.to_string(), 0.9), ("B".to_string(), 0.1)])),
+            per_individual_probabilities: Some(HashMap::from([(names[0].to_string(), 0.9), (names[1].to_string(), 0.1)])),
             trials: 1,
             converged: true,
             pedigree_stats: stats,
@@ -727,10 +725,26 @@ mod tests {
             outside_stats: None,
             total_runtime_secs: 0.0,
             underflow_warning: None,
-        };
+        }
+    }
+
+    #[test]
+    fn trace_report_escapes_individual_name_in_interpretation() {
+        let evil = "<script>alert(1)</script>";
+        let result = trace_result([evil, "B"]);
         let lang = r#"{"report_trace_interpretation_mld": "Most likely donor: {name}"}"#;
         let html = render_trace_report(&result, None, &HashMap::new(), None, None, None, None, None, Some(lang)).unwrap();
         assert!(!html.contains(evil), "raw individual name reached the report");
         assert!(html.contains("<strong>&lt;script&gt;alert(1)&lt;&#x2f;script&gt;</strong>"));
+    }
+
+    #[test]
+    fn translated_chart_labels_survive_apostrophes() {
+        // French conv_batch contains an apostrophe; HTML-escaping it inside a JS string showed "&#x27;".
+        let lang = r#"{"conv_batch": "Nombre d'itérations", "report_trace_interpretation_mld": "{name}"}"#;
+        let events = r#"[{"stage": "pedigree_probability", "model": 0, "currentMean": "0.5"}]"#;
+        let html = render_trace_report(&trace_result(["A", "B"]), None, &HashMap::new(), None, None, None, None, Some(events), Some(lang)).unwrap();
+        assert!(!html.contains("d&#x27;it"), "apostrophe was HTML-escaped inside JavaScript");
+        assert!(html.contains(r#"STR_X_AXIS = "Nombre d\u0027itérations";"#));
     }
 }
