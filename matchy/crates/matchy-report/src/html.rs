@@ -703,3 +703,34 @@ pub fn normalize_probabilities(probs: &HashMap<String, f64>) -> HashMap<String, 
     }
     probs.iter().map(|(k, v)| (k.clone(), v / total)).collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use matchy_core::{SimulationParameters, StageStats};
+
+    #[test]
+    fn trace_report_escapes_individual_name_in_interpretation() {
+        let evil = "<script>alert(1)</script>";
+        let stats = StageStats { iterations_per_model: vec![], model_probabilities: vec![], runtime_secs: 0.0 };
+        let result = SimulationResult {
+            app_version: String::new(),
+            parameters: SimulationParameters::default(),
+            inside_match_probabilities: None,
+            outside_match_probability: None,
+            per_individual_probabilities: Some(HashMap::from([(evil.to_string(), 0.9), ("B".to_string(), 0.1)])),
+            trials: 1,
+            converged: true,
+            pedigree_stats: stats,
+            inside_stats: None,
+            extended_pedigree_stats: None,
+            outside_stats: None,
+            total_runtime_secs: 0.0,
+            underflow_warning: None,
+        };
+        let lang = r#"{"report_trace_interpretation_mld": "Most likely donor: {name}"}"#;
+        let html = render_trace_report(&result, None, &HashMap::new(), None, None, None, None, None, Some(lang)).unwrap();
+        assert!(!html.contains(evil), "raw individual name reached the report");
+        assert!(html.contains("<strong>&lt;script&gt;alert(1)&lt;&#x2f;script&gt;</strong>"));
+    }
+}
