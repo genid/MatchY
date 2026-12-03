@@ -19,6 +19,5 @@ rust_decimal = { workspace = true }
 rust_decimal_macros = { workspace = true }
 pathfinding = { workspace = true }
 rustc-hash = { workspace = true }
-lru = { workspace = true }
 itertools = { workspace = true }
 tracing = { workspace = true }
