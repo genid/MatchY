@@ -7,6 +7,6 @@ pandas
 matplotlib
 WeasyPrint==70.0
 reportlab==4.4.0
-Jinja2==3.1.5
+Jinja2==3.1.6
 pygraphviz
 scipy
