@@ -6,6 +6,7 @@ from io import StringIO
 import multiprocessing
 import streamlit as st
 import pandas as pd
+from pedigree_lr.config import safe_file_name
 from pedigree_lr.data import load_pedigree_from_upload, get_marker_set_names, load_marker_set_from_database
 from pedigree_lr.models import SimulationResult, SimulationParameters
 from pedigree_lr.reporting import StreamlitReporter, create_html_pdf_report, create_trace_mode_report, setup_logger_streamlit
@@ -301,7 +302,7 @@ def render_simulation() -> SimulationResult | None:
     st.warning("⚠️ **Simulation in progress.** Do not close the browser or navigate away from this page.")
 
     # Create results folder
-    folder_name = f"{simulation_name.replace(' ', '_').lower()}_{datetime.now().strftime('%Y%m%d%H%M%S')}"
+    folder_name = f"{safe_file_name(simulation_name).lower()}_{datetime.now().strftime('%Y%m%d%H%M%S')}"
     results_path = Path(__file__).resolve().parent / "results" / folder_name
     results_path.mkdir(parents=True, exist_ok=True)
 
@@ -437,9 +438,9 @@ def render_simulation() -> SimulationResult | None:
             # Load results from files - look for report PDFs
             # The CLI saves: simulationname_report.pdf or simulationname_trace_report.pdf
             if trace_mode:
-                report_filename = f"{simulation_name}_trace_report.pdf"
+                report_filename = f"{safe_file_name(simulation_name)}_trace_report.pdf"
             else:
-                report_filename = f"{simulation_name}_report.pdf"
+                report_filename = f"{safe_file_name(simulation_name)}_report.pdf"
 
             pdf_path = actual_results_path / report_filename
 
@@ -463,7 +464,7 @@ def render_simulation() -> SimulationResult | None:
                     if pdf_files:
                         # Prefer the one matching our simulation name
                         for pdf_file in pdf_files:
-                            if simulation_name in pdf_file.name:
+                            if safe_file_name(simulation_name) in pdf_file.name:
                                 found_path = pdf_file
                                 break
                         # Otherwise take the first one
@@ -590,11 +591,11 @@ def render_simulation() -> SimulationResult | None:
                 trace=st.session_state.get("trace", None)
             )
             report_label = "Download trace donor identification report"
-            report_filename = f"{simulation_result.simulation_parameters.simulation_name}_trace_report.pdf"
+            report_filename = f"{safe_file_name(simulation_result.simulation_parameters.simulation_name)}_trace_report.pdf"
         else:
             report_bytes = create_html_pdf_report(simulation_result)
             report_label = "Download simulation report"
-            report_filename = f"{simulation_result.simulation_parameters.simulation_name}_report.pdf"
+            report_filename = f"{safe_file_name(simulation_result.simulation_parameters.simulation_name)}_report.pdf"
 
         # write report to results directory
         report_path = simulation_result.simulation_parameters.results_path / report_filename

@@ -1,7 +1,7 @@
 from argparse import ArgumentParser
 from pathlib import Path
 import logging
-from pedigree_lr.config import load_config
+from pedigree_lr.config import load_config, safe_file_name
 from pedigree_lr.data import load_marker_set_from_config, load_pedigree_from_config, load_trace_from_file
 from pedigree_lr.reporting import ConsoleReporter, create_html_pdf_report, create_trace_mode_report, setup_logger_cli
 from pedigree_lr.simulation import run_simulation
@@ -113,11 +113,11 @@ def simulate(
 
     if trace_mode:
         pdf_bytes = create_trace_mode_report(simulation_result, trace=trace)
-        report_filename = f"{config.simulation_parameters.simulation_name}_trace_report.pdf"
+        report_filename = f"{safe_file_name(config.simulation_parameters.simulation_name)}_trace_report.pdf"
         logger.info("Generated trace mode report")
     else:
         pdf_bytes = create_html_pdf_report(simulation_result)
-        report_filename = f"{config.simulation_parameters.simulation_name}_report.pdf"
+        report_filename = f"{safe_file_name(config.simulation_parameters.simulation_name)}_report.pdf"
         logger.info("Generated standard simulation report")
 
     # Save PDF to results directory

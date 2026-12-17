@@ -19,6 +19,12 @@ class Config:
     exclude_individuals: list[str] = None
 
 
+def safe_file_name(name: str) -> str:
+    """Turn a user-supplied name into a single file or folder name, so it cannot point to another folder."""
+    safe = "".join(c if c.isalnum() or c in "_-" else "_" for c in name)
+    return safe if safe.strip("_") else "simulation"
+
+
 def load_config(path: Path) -> Config:
     config = ConfigParser()
     config.optionxform = str  # type: ignore
@@ -35,7 +41,7 @@ def load_config(path: Path) -> Config:
         results_path = results_path_config
     else:
         # Path is parent directory, create subfolder with datetime (CLI mode)
-        folder_name = f"{config['pedigree']['simulation_name'].replace(' ', '_').lower()}_{datetime.now().strftime('%Y%m%d%H%M%S')}"
+        folder_name = f"{safe_file_name(config['pedigree']['simulation_name']).lower()}_{datetime.now().strftime('%Y%m%d%H%M%S')}"
         results_path = results_path_config / folder_name
 
     results_path.mkdir(parents=True, exist_ok=True)
