@@ -100,7 +100,8 @@ class ReportURLFetcher(URLFetcher):
 
     def fetch(self, url, headers=None):
         parsed = urlparse(url)
-        allowed_file = parsed.scheme == "file" and Path(url2pathname(parsed.path)).resolve() in self._allowed_files
+        allowed_file = (parsed.scheme == "file" and parsed.netloc in ("", "localhost")
+                        and Path(url2pathname(parsed.path)).resolve() in self._allowed_files)
         allowed_font = parsed.scheme == "https" and parsed.hostname in _ALLOWED_FONT_HOSTS
         if not (allowed_file or allowed_font):
             raise ValueError(f"Blocked resource in report: {url}")

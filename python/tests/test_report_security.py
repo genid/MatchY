@@ -91,6 +91,19 @@ def test_url_fetcher_serves_only_report_assets():
     assert not any("hostname" in u or "127.0.0.1" in u for u in fetched), fetched
     assert any(u.endswith("plot.png") for u in fetched), "allowed plot image was not loaded"
 
+
+def test_url_fetcher_rejects_file_urls_on_other_hosts():
+    logo = Path(reporting.__file__).resolve().parent.parent / "assets" / "logo.png"
+    fetcher = reporting.ReportURLFetcher([str(logo)])
+    fetcher.fetch(logo.as_uri())
+    try:
+        fetcher.fetch(f"file://example.invalid{logo}")
+    except ValueError as e:
+        assert "Blocked resource" in str(e), e
+    else:
+        raise AssertionError("file URL with a remote host was accepted")
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
