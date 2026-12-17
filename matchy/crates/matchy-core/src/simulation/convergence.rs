@@ -178,8 +178,10 @@ pub fn run_ensemble_pedigree_probability(
         }
 
         let grand = trial.grand_mean();
+        let converged_now = check_convergence(&trial.model_results, current_criterion);
 
-        if grand > 1.0 {
+        // A mean above 1 is only meaningful once the models agree; before that it is noise.
+        if converged_now && grand > 1.0 {
             tracing::warn!(
                 "Trial {}: grand mean {} > 1. Tightening criterion to {}",
                 trial_nr,
@@ -215,8 +217,6 @@ pub fn run_ensemble_pedigree_probability(
             tightening += 1;
             continue;
         }
-
-        let converged_now = check_convergence(&trial.model_results, current_criterion);
 
         // Detect IS degeneracy on the first batch where all 3 models yield zero probability.
         let is_degenerate_now = !underflow_warning_sent
@@ -376,8 +376,10 @@ pub fn run_ensemble_matching_haplotypes(
         }
 
         let grand = trial.grand_mean();
+        let converged_now = check_convergence(&trial.model_results, current_criterion);
 
-        if grand > 1.0 {
+        // A mean above 1 is only meaningful once the models agree; before that it is noise.
+        if converged_now && grand > 1.0 {
             tracing::warn!(
                 "Match trial {}: grand mean {} > 1. Tightening criterion.",
                 trial_nr, grand
@@ -411,8 +413,6 @@ pub fn run_ensemble_matching_haplotypes(
             tightening += 1;
             continue;
         }
-
-        let converged_now = check_convergence(&trial.model_results, current_criterion);
 
         if let Some(tx) = progress_tx {
             for model in 0..NUM_MODELS {
@@ -510,4 +510,60 @@ pub fn aggregate_match_counts(models: &[BatchResult; NUM_MODELS]) -> HashMap<u32
         result.insert(count, sum / NUM_MODELS as f64);
     }
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::{HaplotypeClass, Individual, Marker, Relationship};
+
+    /// Typed father S with two untyped sons, one marker. P(at least one son
+    /// matches) = 1 - 0.1^2 = 0.99, so early noisy means often exceed 1.
+    fn inside_match(avg_pedigree_probability: f64, seed: u64) -> Result<EnsembleTrial> {
+        let marker = Marker::new("M1", 0.1);
+        let mut set = MarkerSet::new();
+        set.add_marker(marker.clone());
+
+        let mut ped = Pedigree::default();
+        for id in ["S", "A", "B"] {
+            ped.individuals.push(Individual::new(id, id));
+        }
+        for son in ["A", "B"] {
+            ped.relationships.push(Relationship::new("S", son));
+            ped.picking_probabilities.insert(son.into(), 0.5);
+        }
+        ped.individuals[0].haplotype.add_allele(marker, 10, None);
+        ped.individuals[0].haplotype_class = HaplotypeClass::Known;
+        let suspect = ped.individuals[0].haplotype.clone();
+
+        let params = SimulationParameters {
+            batch_length: 100,
+            convergence_criterion: 0.02,
+            bias: Some(0.3),
+            seed: Some(seed),
+            ..Default::default()
+        };
+        // Seeds are split per worker thread, so pin the pool size for determinism.
+        rayon::ThreadPoolBuilder::new().num_threads(2).build().unwrap().install(|| {
+            run_ensemble_matching_haplotypes(
+                &ped, "S", &suspect, avg_pedigree_probability, &set, &params, false, None, None, None,
+            )
+        })
+    }
+
+    #[test]
+    fn unconverged_mean_above_one_does_not_abort() {
+        // Not every seed starts above 1, so try several.
+        for seed in 0..20 {
+            let trial = inside_match(1.0, seed).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
+            let mean = trial.grand_mean.unwrap();
+            assert!((mean - 0.99).abs() < 0.05, "seed {seed}: expected about 0.99, got {mean}");
+        }
+    }
+
+    #[test]
+    fn converged_mean_above_one_still_fails() {
+        // Halving the denominator doubles the estimate to about 1.98.
+        assert!(matches!(inside_match(0.5, 0), Err(MatchyError::SimulationFailed(_))));
+    }
 }
