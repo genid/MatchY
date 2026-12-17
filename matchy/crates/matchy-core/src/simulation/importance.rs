@@ -43,6 +43,8 @@ pub struct BatchResult {
     pub weight_sum: f64,
     /// Sum of importance_weight² — for effective sample size computation
     pub sum_iw_sq: f64,
+    /// Log of the weight that counts as 1 in the sums above: the largest seen in any batch so far
+    pub log_scale: f64,
     /// Number of iterations completed
     pub iterations: u64,
     /// Per-iteration running means stored as f64 — mirrors Python's model_probabilities[m].
@@ -60,6 +62,7 @@ impl BatchResult {
             weighted_sum: 0.0,
             weight_sum: 0.0,
             sum_iw_sq: 0.0,
+            log_scale: f64::NEG_INFINITY,
             iterations: 0,
             running_means: Vec::new(),
             match_accumulators: HashMap::new(),
@@ -87,6 +90,21 @@ impl BatchResult {
     pub fn running_mean(&self) -> Option<Decimal> {
         if self.weight_sum == 0.0 { return None; }
         Decimal::try_from(self.weighted_sum / self.weight_sum).ok()
+    }
+
+    /// Raise the weight scale to `max_log_iw` if it is larger, scaling all sums down to match,
+    /// so that samples from every batch are weighted on the same scale.
+    fn raise_log_scale(&mut self, max_log_iw: f64) {
+        if max_log_iw <= self.log_scale {
+            return;
+        }
+        let factor = (self.log_scale - max_log_iw).exp();
+        self.weighted_sum *= factor;
+        self.weight_sum *= factor;
+        self.sum_iw_sq *= factor * factor;
+        self.match_accumulators.values_mut().for_each(|v| *v *= factor);
+        self.per_individual.values_mut().for_each(|v| *v *= factor);
+        self.log_scale = max_log_iw;
     }
 
     /// Add one iteration's result, appending the running mean to the history.
@@ -620,10 +638,11 @@ pub fn simulate_pedigree_probability_batch(
     params: &SimulationParameters,
     rng: &mut impl Rng,
     batch_length: u64,
-    initial_sums: Option<(f64, f64)>,
+    // Carry from previous batches: weighted_sum, weight_sum, log_scale
+    initial_sums: Option<(f64, f64, f64)>,
 ) -> Result<BatchResult> {
-    let mut result = if let Some((ws, w)) = initial_sums {
-        BatchResult { weighted_sum: ws, weight_sum: w, ..BatchResult::new() }
+    let mut result = if let Some((ws, w, log_scale)) = initial_sums {
+        BatchResult { weighted_sum: ws, weight_sum: w, log_scale, ..BatchResult::new() }
     } else {
         BatchResult::new()
     };
@@ -840,25 +859,26 @@ pub fn simulate_pedigree_probability_batch(
                     let ped_prob = (log_const_edge_prob + log_var_edge).exp();
                     let probability = if ped_prob.is_finite() { ped_prob } else { 0.0 };
                     // Return (probability, log_iw_total) — linear conversion happens after
-                    // batch-max normalization below.
+                    // max-weight normalization below.
                     (probability, log_iw_total)
                 })
                 .collect()
         })
         .collect();
 
-    // Normalize importance weights by the batch maximum before converting from log-space.
+    // Normalize importance weights by the largest weight so far before converting from log-space.
     // The self-normalizing IS ratio sum(p·iw)/sum(iw) is invariant to multiplying all
-    // iw by a constant, so subtracting max_log_iw cancels in the ratio while preventing
-    // exp() from underflowing to 0 regardless of pedigree size.
+    // iw by a constant, so one scale shared by all batches cancels in the ratio while
+    // preventing exp() from underflowing to 0 regardless of pedigree size.
     let max_log_iw: f64 = all_samples.iter().flatten()
         .map(|&(_, l)| l)
         .fold(f64::NEG_INFINITY, f64::max);
+    result.raise_log_scale(max_log_iw);
 
     for chunk in all_samples {
         for (probability, log_iw) in chunk {
-            let importance_weight = if max_log_iw.is_finite() {
-                (log_iw - max_log_iw).exp()
+            let importance_weight = if result.log_scale.is_finite() {
+                (log_iw - result.log_scale).exp()
             } else {
                 0.0
             };
@@ -1007,7 +1027,7 @@ pub fn simulate_matching_haplotypes_batch(
     let chunk_seeds: Vec<u64> = (0..n_chunks).map(|_| rng.gen()).collect();
 
     // Each item: (probability, log_iw, match_count_opt, matching_individual_ids).
-    // Weighted deltas are computed after batch-max normalization, not inside the parallel closure.
+    // Weighted deltas are computed after max-weight normalization, not inside the parallel closure.
     type IterSample = (f64, f64, Option<u32>, Vec<String>);
 
     let all_samples: Vec<Vec<IterSample>> = chunk_seeds
@@ -1129,22 +1149,23 @@ pub fn simulate_matching_haplotypes_batch(
                     };
 
                     // Return raw log_iw; linear conversion + weighted deltas happen after
-                    // batch-max normalization in the accumulation pass below.
+                    // max-weight normalization in the accumulation pass below.
                     (probability, log_iw_total, match_count, non_excl_matches)
                 })
                 .collect()
         })
         .collect();
 
-    // Normalize by batch maximum before converting from log-space (same as pedigree batch).
+    // Normalize by the largest weight so far before converting from log-space (same as pedigree batch).
     let max_log_iw: f64 = all_samples.iter().flatten()
         .map(|&(_, l, _, _)| l)
         .fold(f64::NEG_INFINITY, f64::max);
+    result.raise_log_scale(max_log_iw);
 
     for chunk in all_samples {
         for (prob, log_iw, match_count, matching_inds) in chunk {
-            let iw = if max_log_iw.is_finite() {
-                (log_iw - max_log_iw).exp()
+            let iw = if result.log_scale.is_finite() {
+                (log_iw - result.log_scale).exp()
             } else {
                 0.0
             };
@@ -1160,4 +1181,73 @@ pub fn simulate_matching_haplotypes_batch(
     }
 
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::{Individual, Marker, Relationship};
+    use rand::rngs::StdRng;
+
+    /// Chain of typed S (allele 10), `unknowns`, typed K (allele 11); one marker with mu = 0.1.
+    fn chain(unknowns: &[&str]) -> (Pedigree, MarkerSet, SimulationParameters) {
+        let marker = Marker::new("M1", 0.1);
+        let mut set = MarkerSet::new();
+        set.add_marker(marker.clone());
+        let ids: Vec<&str> = ["S"].iter().chain(unknowns).chain(&["K"]).copied().collect();
+        let mut ped = Pedigree::default();
+        for &id in &ids {
+            let mut ind = Individual::new(id, id);
+            if let Some(value) = match id { "S" => Some(10), "K" => Some(11), _ => None } {
+                ind.haplotype.add_allele(marker.clone(), value, None);
+                ind.haplotype_class = HaplotypeClass::Known;
+            } else {
+                ped.picking_probabilities.insert(id.into(), 1.0 / unknowns.len() as f64);
+            }
+            ped.individuals.push(ind);
+        }
+        for pair in ids.windows(2) {
+            ped.relationships.push(Relationship::new(pair[0], pair[1]));
+        }
+        (ped, set, SimulationParameters { bias: Some(0.3), ..Default::default() })
+    }
+
+    /// Seeds are split per worker thread, so pin the pool size for determinism.
+    fn one_thread<T: Send>(f: impl FnOnce() -> T + Send) -> T {
+        rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap().install(f)
+    }
+
+    // Batches of one sample: any per-batch weight scale gives every sample equal weight.
+
+    #[test]
+    fn pedigree_batches_share_one_weight_scale() {
+        let (ped, set, params) = chain(&["U"]);
+        let mut rng = StdRng::seed_from_u64(1);
+        let mut carry = None;
+        let mut mean = 0.0;
+        one_thread(|| for _ in 0..40_000 {
+            let r = simulate_pedigree_probability_batch(&ped, "S", &set, &params, &mut rng, 1, carry).unwrap();
+            mean = r.running_mean_f64();
+            carry = Some((r.weighted_sum, r.weight_sum, r.log_scale));
+        });
+        // 2 * p(0) * p(+1) + 2 * p(+2) * p(-1)
+        let exact = 2.0 * 0.9 * 0.0485 + 2.0 * 0.0015 * 0.0485;
+        assert!((mean / exact - 1.0).abs() < 0.05, "expected {exact}, got {mean}");
+    }
+
+    #[test]
+    fn match_batches_share_one_weight_scale() {
+        let (ped, set, params) = chain(&["U", "V"]);
+        let suspect = ped.individuals[0].haplotype.clone();
+        let mut rng = StdRng::seed_from_u64(1);
+        let mut carry = None;
+        one_thread(|| for _ in 0..40_000 {
+            carry = Some(simulate_matching_haplotypes_batch(
+                &ped, "S", &suspect, 0.118590757, &set, &params, false, &mut rng, 1, carry.take(),
+            ).unwrap());
+        });
+        // Exact P(at least one of U, V matches | S, K), by summing over all alleles of U and V.
+        let (mean, exact) = (carry.unwrap().running_mean_f64(), 0.665561);
+        assert!((mean / exact - 1.0).abs() < 0.05, "expected {exact}, got {mean}");
+    }
 }

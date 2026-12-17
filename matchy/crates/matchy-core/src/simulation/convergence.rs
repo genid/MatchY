@@ -129,7 +129,7 @@ pub fn run_ensemble_pedigree_probability(
     let mut seeds: [Option<f64>; NUM_MODELS] = [None; NUM_MODELS];
     // Cumulative sums carried across trials — mirrors Python where weight_sums /
     // weighted_sums are never reset between trials.
-    let mut carry_sums: [(f64, f64); NUM_MODELS] = [(0.0, 0.0); NUM_MODELS];
+    let mut carry_sums: [(f64, f64, f64); NUM_MODELS] = [(0.0, 0.0, f64::NEG_INFINITY); NUM_MODELS];
     let mut underflow_warning_sent = false;
 
     for trial_nr in 1u32.. {
@@ -211,7 +211,8 @@ pub fn run_ensemble_pedigree_probability(
             }
             seeds = trial.last_means();
             for m in 0..NUM_MODELS {
-                carry_sums[m] = (trial.model_results[m].weighted_sum, trial.model_results[m].weight_sum);
+                let r = &trial.model_results[m];
+                carry_sums[m] = (r.weighted_sum, r.weight_sum, r.log_scale);
             }
             current_criterion /= 1.5;
             tightening += 1;
@@ -280,7 +281,8 @@ pub fn run_ensemble_pedigree_probability(
 
         seeds = trial.last_means();
         for m in 0..NUM_MODELS {
-            carry_sums[m] = (trial.model_results[m].weighted_sum, trial.model_results[m].weight_sum);
+            let r = &trial.model_results[m];
+            carry_sums[m] = (r.weighted_sum, r.weight_sum, r.log_scale);
         }
         tracing::info!(
             "Trial {} did not converge. Grand: {}. Adaptive biases: {:?}",
