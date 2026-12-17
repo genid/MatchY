@@ -4,10 +4,11 @@ The macOS DMG is not notarized, so Gatekeeper will block it on first launch. To 
 
 ---
 
-## What's new in v2.0.3
+## What's new in v2.0.4
 
-This release patches potential security flaws and updates third-party dependencies. Analysis results are unchanged.
+This release fixes two errors in the simulation and two security issues in the Python/Streamlit version. **Simulation results can differ slightly from v2.0.2 and v2.0.3, also with the same seed.**
 
-- **Download PDF** in the HTML report now opens the browser's print dialog; choose *Save as PDF*.
-- **Generate Report** now shows where the report was saved, also when no browser could be opened.
-- Fixed PDF report generation in the Python/Streamlit version.
+- **Simulations no longer stop too early with "Match probability exceeds 1"**: an average above 1 is now only treated as an error once the three models have converged. Before, valid pedigrees could fail when the match probability was close to 1.
+- **All batches now count equally**: since v2.0.2, batches could be weighted unequally in the running average.
+- **Streamlit/Python**: the simulation name can no longer place result files outside the results folder.
+- **Streamlit/Python**: PDF reports only load local files from this computer.
