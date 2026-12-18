@@ -12,5 +12,6 @@ This release fixes errors in the simulation and in reading command-line settings
 - **All batches now count equally**: since v2.0.2, batches could be weighted unequally in the running average.
 - **The same seed now always gives the same result**, whatever the number of threads. Different seeds no longer share random numbers, so runs with neighbouring seeds (1, 2, 3, ...) are independent.
 - **Command line: unknown or misplaced settings are now an error**: a misspelt setting, or one in the wrong section (for example `seed` under `[mode]` instead of `[parameters]`), was silently ignored and the default used. The run now stops and names the setting.
+- **Command line: the `[parameters]` section is optional again**, as the manual says. Without it the defaults are used; before, the run stopped with "missing field `parameters`".
 - **Streamlit/Python**: the simulation name can no longer place result files outside the results folder.
 - **Streamlit/Python**: PDF reports only load local files from this computer.

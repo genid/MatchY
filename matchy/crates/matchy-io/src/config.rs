@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 pub struct Config {
     pub simulation: SimulationSection,
     pub files: FilesSection,
+    #[serde(default)] // the section is optional, as the CLI manual documents
     pub parameters: ParametersSection,
     #[serde(rename = "mode")]
     pub mode: ModeSection,
@@ -69,6 +70,22 @@ pub struct ParametersSection {
     pub auto_bias_min: Option<f64>,
     #[serde(default)]
     pub auto_bias_max: Option<f64>,
+}
+
+impl Default for ParametersSection {
+    fn default() -> Self {
+        Self {
+            two_step_mutation_fraction: default_two_step(),
+            batch_length: default_batch(),
+            convergence_criterion: default_convergence(),
+            number_of_threads: None,
+            bias: None,
+            seed: None,
+            auto_bias_strength: None,
+            auto_bias_min: None,
+            auto_bias_max: None,
+        }
+    }
 }
 
 fn default_two_step() -> f64 { 0.03 }
@@ -248,5 +265,14 @@ mod tests {
         assert!(err.contains("unknown field `seed`"), "{err}");
         let unknown_section = format!("{BASE}[parameters]\n[mode]\n[extra]\n");
         assert!(load_toml_str(&unknown_section).is_err());
+    }
+
+    #[test]
+    fn parameters_section_is_optional() {
+        let c = load_toml_str(&format!("{BASE}[mode]\nsuspect = \"1\"\n")).unwrap();
+        let empty = load_toml_str(&format!("{BASE}[parameters]\n[mode]\n")).unwrap();
+        assert_eq!(c.parameters.batch_length, 10_000);
+        assert_eq!(c.parameters.convergence_criterion, empty.parameters.convergence_criterion);
+        assert_eq!(c.parameters.two_step_mutation_fraction, empty.parameters.two_step_mutation_fraction);
     }
 }
