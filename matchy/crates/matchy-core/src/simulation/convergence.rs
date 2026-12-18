@@ -24,6 +24,22 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 const NUM_MODELS: usize = 3;
 
+/// SplitMix64 finaliser: spreads nearby inputs over the whole u64 range.
+fn mix(mut z: u64) -> u64 {
+    z = z.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+/// Seed of the random stream for one batch of one model in one stage.
+///
+/// Hashing, rather than adding the parts, keeps every combination apart: with a sum,
+/// seed 1 reused most of seed 0's streams, and stages shared streams with each other.
+pub(crate) fn stream_seed(seed: u64, stage: crate::simulation::SimulationStage, trial: u32, model: usize) -> u64 {
+    [stage as u64, trial as u64, model as u64].iter().fold(mix(seed), |h, &part| mix(h ^ part))
+}
+
 // ---------------------------------------------------------------------------
 // check_convergence
 // ---------------------------------------------------------------------------
@@ -155,7 +171,7 @@ pub fn run_ensemble_pedigree_probability(
             .map(|model| {
                 let mut model_params = params.clone();
                 model_params.bias = model_biases[model];
-                let seed = params.seed.unwrap_or(0).wrapping_add((trial_nr as u64) * 100 + model as u64);
+                let seed = stream_seed(params.seed.unwrap_or(0), stage, trial_nr, model);
                 let mut rng = StdRng::seed_from_u64(seed);
                 simulate_pedigree_probability_batch(
                     pedigree,
@@ -352,7 +368,7 @@ pub fn run_ensemble_matching_haplotypes(
             .map(|model| {
                 let mut model_params = params.clone();
                 model_params.bias = model_biases[model];
-                let seed = params.seed.unwrap_or(0).wrapping_add((trial_nr as u64 + 1000) * 100 + model as u64);
+                let seed = stream_seed(params.seed.unwrap_or(0), stage, trial_nr, model);
                 let mut rng = StdRng::seed_from_u64(seed);
                 simulate_matching_haplotypes_batch(
                     pedigree,
@@ -521,7 +537,15 @@ mod tests {
 
     /// Typed father S with two untyped sons, one marker. P(at least one son
     /// matches) = 1 - 0.1^2 = 0.99, so early noisy means often exceed 1.
+    fn inside_match_with(avg_pedigree_probability: f64, seed: u64, batch_length: u64) -> EnsembleTrial {
+        inside_match_setup(avg_pedigree_probability, seed, batch_length).unwrap()
+    }
+
     fn inside_match(avg_pedigree_probability: f64, seed: u64) -> Result<EnsembleTrial> {
+        inside_match_setup(avg_pedigree_probability, seed, 100)
+    }
+
+    fn inside_match_setup(avg_pedigree_probability: f64, seed: u64, batch_length: u64) -> Result<EnsembleTrial> {
         let marker = Marker::new("M1", 0.1);
         let mut set = MarkerSet::new();
         set.add_marker(marker.clone());
@@ -539,18 +563,45 @@ mod tests {
         let suspect = ped.individuals[0].haplotype.clone();
 
         let params = SimulationParameters {
-            batch_length: 100,
+            batch_length,
             convergence_criterion: 0.02,
             bias: Some(0.3),
             seed: Some(seed),
             ..Default::default()
         };
-        // Seeds are split per worker thread, so pin the pool size for determinism.
-        rayon::ThreadPoolBuilder::new().num_threads(2).build().unwrap().install(|| {
-            run_ensemble_matching_haplotypes(
-                &ped, "S", &suspect, avg_pedigree_probability, &set, &params, false, None, None, None,
-            )
-        })
+        run_ensemble_matching_haplotypes(
+            &ped, "S", &suspect, avg_pedigree_probability, &set, &params, false, None, None, None,
+        )
+    }
+
+    #[test]
+    fn neighbouring_seeds_and_stages_get_unrelated_streams() {
+        use crate::simulation::SimulationStage::*;
+        let stages = [PedigreeProbability, ExtendedPedigreeProbability, InsideMatchProbability, OutsideMatchProbability];
+        let mut seen = std::collections::HashSet::new();
+        for seed in 0..50u64 {
+            for stage in stages {
+                for trial in 1..=200u32 {
+                    for model in 0..NUM_MODELS {
+                        assert!(seen.insert(stream_seed(seed, stage, trial, model)), "stream reused");
+                    }
+                }
+            }
+        }
+        assert_eq!(stream_seed(7, InsideMatchProbability, 3, 1), stream_seed(7, InsideMatchProbability, 3, 1));
+    }
+
+    #[test]
+    fn result_does_not_depend_on_thread_count() {
+        let run = |threads| {
+            rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap().install(|| inside_match_with(1.0, 3, 250))
+        };
+        let reference = run(1);
+        for threads in [2, 3, 7] {
+            let other = run(threads);
+            assert_eq!(other.trial_nr, reference.trial_nr, "{threads} threads");
+            assert_eq!(other.grand_mean, reference.grand_mean, "{threads} threads");
+        }
     }
 
     #[test]

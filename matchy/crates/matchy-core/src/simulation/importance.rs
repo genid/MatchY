@@ -25,6 +25,10 @@ use rayon::prelude::*;
 use rust_decimal::Decimal;
 use std::collections::HashMap;
 
+/// Samples per part of a batch. Each part has its own random stream, and parts are
+/// added up in a fixed order, so results do not depend on the number of threads.
+const PART_SIZE: usize = 100;
+
 // ---------------------------------------------------------------------------
 // BatchResult
 // ---------------------------------------------------------------------------
@@ -780,9 +784,9 @@ pub fn simulate_pedigree_probability_batch(
             None
         };
 
-    // One RNG per worker thread — avoids creating batch_length separate RNG objects
-    let n_chunks = rayon::current_num_threads().max(1);
-    let chunk_size = (batch_length as usize + n_chunks - 1) / n_chunks;
+    // One RNG per fixed-size part — independent of the thread count
+    let chunk_size = PART_SIZE;
+    let n_chunks = (batch_length as usize).div_ceil(chunk_size).max(1);
     let chunk_seeds: Vec<u64> = (0..n_chunks).map(|_| rng.gen()).collect();
 
     let all_samples: Vec<Vec<(f64, f64)>> = chunk_seeds
@@ -1021,9 +1025,9 @@ pub fn simulate_matching_haplotypes_batch(
     let total_pick: f64 = picking_probs.iter().sum();
     let avg_pp = avg_pedigree_probability;
 
-    // One RNG per worker thread — avoids creating batch_length separate RNG objects
-    let n_chunks = rayon::current_num_threads().max(1);
-    let chunk_size = (batch_length as usize + n_chunks - 1) / n_chunks;
+    // One RNG per fixed-size part — independent of the thread count
+    let chunk_size = PART_SIZE;
+    let n_chunks = (batch_length as usize).div_ceil(chunk_size).max(1);
     let chunk_seeds: Vec<u64> = (0..n_chunks).map(|_| rng.gen()).collect();
 
     // Each item: (probability, log_iw, match_count_opt, matching_individual_ids).
@@ -1212,11 +1216,6 @@ mod tests {
         (ped, set, SimulationParameters { bias: Some(0.3), ..Default::default() })
     }
 
-    /// Seeds are split per worker thread, so pin the pool size for determinism.
-    fn one_thread<T: Send>(f: impl FnOnce() -> T + Send) -> T {
-        rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap().install(f)
-    }
-
     // Batches of one sample: any per-batch weight scale gives every sample equal weight.
 
     #[test]
@@ -1225,11 +1224,11 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(1);
         let mut carry = None;
         let mut mean = 0.0;
-        one_thread(|| for _ in 0..40_000 {
+        for _ in 0..40_000 {
             let r = simulate_pedigree_probability_batch(&ped, "S", &set, &params, &mut rng, 1, carry).unwrap();
             mean = r.running_mean_f64();
             carry = Some((r.weighted_sum, r.weight_sum, r.log_scale));
-        });
+        }
         // 2 * p(0) * p(+1) + 2 * p(+2) * p(-1)
         let exact = 2.0 * 0.9 * 0.0485 + 2.0 * 0.0015 * 0.0485;
         assert!((mean / exact - 1.0).abs() < 0.05, "expected {exact}, got {mean}");
@@ -1241,11 +1240,11 @@ mod tests {
         let suspect = ped.individuals[0].haplotype.clone();
         let mut rng = StdRng::seed_from_u64(1);
         let mut carry = None;
-        one_thread(|| for _ in 0..40_000 {
+        for _ in 0..40_000 {
             carry = Some(simulate_matching_haplotypes_batch(
                 &ped, "S", &suspect, 0.118590757, &set, &params, false, &mut rng, 1, carry.take(),
             ).unwrap());
-        });
+        }
         // Exact P(at least one of U, V matches | S, K), by summing over all alleles of U and V.
         let (mean, exact) = (carry.unwrap().running_mean_f64(), 0.665561);
         assert!((mean / exact - 1.0).abs() < 0.05, "expected {exact}, got {mean}");
