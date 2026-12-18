@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)] // a misspelt or misplaced key is an error, not silently ignored
 pub struct Config {
     pub simulation: SimulationSection,
     pub files: FilesSection,
@@ -21,6 +22,7 @@ pub struct Config {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)] // a misspelt or misplaced key is an error, not silently ignored
 pub struct SimulationSection {
     pub name: String,
     #[serde(default)]
@@ -34,6 +36,7 @@ fn default_results_path() -> PathBuf {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)] // a misspelt or misplaced key is an error, not silently ignored
 pub struct FilesSection {
     pub pedigree: PathBuf,
     pub known_haplotypes: PathBuf,
@@ -46,6 +49,7 @@ pub struct FilesSection {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)] // a misspelt or misplaced key is an error, not silently ignored
 pub struct ParametersSection {
     #[serde(default = "default_two_step")]
     pub two_step_mutation_fraction: f64,
@@ -72,6 +76,7 @@ fn default_batch() -> u64 { 10_000 }
 fn default_convergence() -> f64 { 0.02 }
 
 #[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)] // a misspelt or misplaced key is an error, not silently ignored
 pub struct ModeSection {
     #[serde(default)]
     pub suspect: Option<String>,
@@ -226,4 +231,22 @@ impl From<Config> for SimulationParameters {
 fn num_cpus() -> usize {
     // Use rayon's default thread count (== logical CPU count)
     rayon::current_num_threads()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BASE: &str = "[simulation]\nname = \"t\"\n[files]\npedigree = \"p.tgf\"\nknown_haplotypes = \"h.json\"\n";
+
+    #[test]
+    fn misplaced_key_is_an_error() {
+        let ok = format!("{BASE}[parameters]\nseed = 5\n[mode]\nsuspect = \"1\"\n");
+        assert_eq!(load_toml_str(&ok).unwrap().parameters.seed, Some(5));
+        let misplaced = format!("{BASE}[parameters]\n[mode]\nsuspect = \"1\"\nseed = 5\n");
+        let err = load_toml_str(&misplaced).unwrap_err().to_string();
+        assert!(err.contains("unknown field `seed`"), "{err}");
+        let unknown_section = format!("{BASE}[parameters]\n[mode]\n[extra]\n");
+        assert!(load_toml_str(&unknown_section).is_err());
+    }
 }
