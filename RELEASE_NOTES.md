@@ -10,5 +10,6 @@ This release fixes two errors in the simulation and two security issues in the P
 
 - **Simulations no longer stop too early with "Match probability exceeds 1"**: an average above 1 is now only treated as an error once the three models have converged. Before, valid pedigrees could fail when the match probability was close to 1.
 - **All batches now count equally**: since v2.0.2, batches could be weighted unequally in the running average.
+- **The same seed now always gives the same result**, whatever the number of threads. Different seeds no longer share random numbers, so runs with neighbouring seeds (1, 2, 3, ...) are independent.
 - **Streamlit/Python**: the simulation name can no longer place result files outside the results folder.
 - **Streamlit/Python**: PDF reports only load local files from this computer.
